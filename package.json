@@ -1,0 +1,57 @@
+{
+  "name": "dsh-zhantai-question",
+  "version": "1.0.0",
+  "description": "展台拍题：调用展台摄像头拍下题目，在图上圈画并输入问题，一键把标注后的图片发给当前对话的 AI。",
+  "license": "MIT",
+  "author": "赵玺栋",
+  "homepage": "https://github.com/zxd2010/dsh-zhantai-question#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zxd2010/dsh-zhantai-question.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zxd2010/dsh-zhantai-question/issues"
+  },
+  "type": "module",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "document-camera",
+    "classroom",
+    "whiteboard",
+    "annotation"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "capture.html",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "学校使用-先读我.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}
