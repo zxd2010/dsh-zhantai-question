@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="zhtIconBody" x1="5" y1="8" x2="31" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6EA3FF"/>
+      <stop offset="1" stop-color="#3D75E8"/>
+    </linearGradient>
+  </defs>
+  <path d="M7.2 11.7h4.1l1.9-3.1h9.6l1.9 3.1h4.1c1.8 0 3.2 1.4 3.2 3.2v11.1c0 1.8-1.4 3.2-3.2 3.2H7.2c-1.8 0-3.2-1.4-3.2-3.2V14.9c0-1.8 1.4-3.2 3.2-3.2Z" fill="url(#zhtIconBody)"/>
+  <circle cx="18" cy="20.5" r="7.45" fill="#11275A"/>
+  <circle cx="18" cy="20.5" r="5.3" fill="#EAF4FF"/>
+  <circle cx="18" cy="20.5" r="3" fill="#2860DB"/>
+  <circle cx="19.85" cy="18.65" r="1.1" fill="#FFFFFF"/>
+  <path d="M26.1 4.4c3.5.3 5.8 2.8 5.8 5.9 0 2.9-2.1 5.2-5 5.8" fill="none" stroke="#FF554B" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="27.3" cy="16" r="1.45" fill="#FFB84D"/>
+</svg>
