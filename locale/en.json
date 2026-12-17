@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Document camera question",
+    "description": "Click “Document camera” at the lower left of the message box to photograph a question with a document camera, circle or annotate it, and send the marked image to the AI in the current conversation. The camera opens in a separate system browser window (requires a connected camera and Edge or Chrome); a local image works as a fallback. Photos are sent to the conversation only when you choose “Send to AI”. The local capture helper listens on 127.0.0.1 only."
+  }
+}
