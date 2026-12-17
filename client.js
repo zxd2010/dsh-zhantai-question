@@ -57,12 +57,22 @@ window.__ModuleLoader__.load({
       questionPlaceholder: '例如：请讲解这道题，重点说明圈出的这一步为什么成立。',
       send: '发送给 AI',
       sending: '正在发送…',
-      footerHint: '直接用手指、触控笔或鼠标圈画；标注会画在图片上，和问题一起发送。',
+      footerHint: '圈画是可选的：用触控笔、手指或鼠标圈出重点；不圈画也可以直接输入问题发送。',
+      canvasKeyboardNote: '圈画为可选，不圈画也可以直接输入问题并发送。',
+      imageReady: '照片已准备好。可以直接输入问题发送，也可以用触控笔、手指或鼠标圈画重点。',
       sendFailed: '发送失败：{message}',
+      sendFailedGeneric: '消息没有发出去，请稍后重试；如果仍然失败，可以重启 DSH 再试。',
       imageLoadFailed: '无法读取这张图片，请换一张 JPG、PNG 或 WebP 图片。',
       notImage: '请选择图片文件。',
       sessionUnavailable: '当前对话已不可用，请重新打开会话后再试。',
       sentToast: '已发送给 AI，正在回答…',
+      discardClose: '放弃当前照片、圈画和已输入的问题并关闭？',
+      discardReplace: '换一张会丢弃当前圈画，继续吗？',
+      cameraFailedKept: '未能打开拍摄窗口，已保留上一张照片和圈画。',
+      waitingClosedKept: '拍摄窗口已关闭，已保留上一张照片和圈画。',
+      waitExpiredKept: '等待拍摄超时，已保留上一张照片和圈画。',
+      imageFailedKept: '无法读取新照片，已保留上一张照片和圈画。',
+      waitingCancelledKept: '已取消拍摄，上一张照片和圈画已保留。',
     }
 
     const en = {
@@ -108,12 +118,22 @@ window.__ModuleLoader__.load({
       questionPlaceholder: 'Example: Explain this problem and focus on the circled step.',
       send: 'Send to AI',
       sending: 'Sending…',
-      footerHint: 'Draw directly on the question; your marks are baked into the image and sent with your question.',
+      footerHint: 'Marking up is optional: circle key parts with a pen, finger, or mouse; you can also send a question without drawing.',
+      canvasKeyboardNote: 'Marking up is optional; you can type a question and send without drawing.',
+      imageReady: 'Photo ready. Type a question and send, or mark up the important parts with a pen, finger, or mouse.',
       sendFailed: 'Couldn’t send: {message}',
+      sendFailedGeneric: 'The message could not be sent. Try again; if it keeps failing, restart DSH.',
       imageLoadFailed: 'Couldn’t read that image. Try a JPG, PNG, or WebP file.',
       notImage: 'Please choose an image file.',
       sessionUnavailable: 'This conversation is no longer available. Reopen it and try again.',
       sentToast: 'Sent to AI — answering now…',
+      discardClose: 'Discard the photo, marks, and typed question and close?',
+      discardReplace: 'Replacing the photo will discard your marks. Continue?',
+      cameraFailedKept: 'The capture window didn’t open. Your previous photo and marks were kept.',
+      waitingClosedKept: 'The capture window closed without a photo. Your previous photo and marks were kept.',
+      waitExpiredKept: 'Capture timed out. Your previous photo and marks were kept.',
+      imageFailedKept: 'Couldn’t read the new photo. Your previous photo and marks were kept.',
+      waitingCancelledKept: 'Capture cancelled. Your previous photo and marks were kept.',
     }
 
     const CSS = `
@@ -650,6 +670,7 @@ window.__ModuleLoader__.load({
       const sendingRef = useRef(false)
       const fileInputRef = useRef(null)
       const retakeTimerRef = useRef(0)
+      const snapshotRef = useRef(null)
       const titleId = useRef('zht-dialog-title-' + Math.random().toString(36).slice(2, 9)).current
       const descId = useRef('zht-dialog-desc-' + Math.random().toString(36).slice(2, 9)).current
 
@@ -690,7 +711,7 @@ window.__ModuleLoader__.load({
             if (sendingRef.current) return
             event.preventDefault()
             event.stopPropagation()
-            onClose()
+            requestClose()
             return
           }
           if (event.key !== 'Tab') return
@@ -719,7 +740,7 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('keydown', handleKey, true)
         return () => window.removeEventListener('keydown', handleKey, true)
-      }, [onClose])
+      }, [onClose, image, question])
 
       // Size the paper to fit its stage without letterboxing within the paper.
       useEffect(() => {
@@ -804,6 +825,7 @@ window.__ModuleLoader__.load({
       }
 
       function applyPrepared(prepared) {
+        snapshotRef.current = null
         strokesRef.current = []
         drawingRef.current = null
         setStrokeRev(value => value + 1)
@@ -817,6 +839,27 @@ window.__ModuleLoader__.load({
         setNoticeText('')
         setSendError('')
         setWrapSize({ width: 0, height: 0 })
+      }
+
+      function cloneStrokes(strokes) {
+        return strokes.map(stroke => ({
+          ...stroke,
+          points: stroke.points.map(point => ({ x: point.x, y: point.y })),
+        }))
+      }
+
+      function restorePreviousNotice(message) {
+        const previous = snapshotRef.current
+        if (!previous) return false
+        snapshotRef.current = null
+        strokesRef.current = previous.strokes
+        drawingRef.current = null
+        setImage(previous.image)
+        setStrokeRev(value => value + 1)
+        setMode('idle')
+        setErrorText('')
+        setNoticeText(message)
+        return true
       }
 
       function pointFromEvent(event) {
@@ -915,6 +958,15 @@ window.__ModuleLoader__.load({
         const token = loadTokenRef.current + 1
         loadTokenRef.current = token
         abortWaiting()
+        if (snapshotRef.current) {
+          const previous = snapshotRef.current
+          snapshotRef.current = null
+          strokesRef.current = previous.strokes
+          drawingRef.current = null
+          setImage(previous.image)
+          setStrokeRev(value => value + 1)
+          setMode('idle')
+        }
         setErrorText('')
         setSendError('')
         setNoticeText('')
@@ -922,6 +974,7 @@ window.__ModuleLoader__.load({
         try {
           const prepared = await prepareFile(file)
           if (loadTokenRef.current !== token) return
+          if (strokesRef.current.length > 0 && typeof window.confirm === 'function' && !window.confirm(t('discardReplace'))) return
           applyPrepared(prepared)
         } catch (error) {
           if (loadTokenRef.current !== token) return
@@ -952,16 +1005,20 @@ window.__ModuleLoader__.load({
             if (signal.aborted) return
             failures += 1
             if (failures >= 4) {
-              setMode('error')
-              setErrorText(t('bridgeUnavailable'))
+              if (!restorePreviousNotice(t('bridgeUnavailable'))) {
+                setMode('error')
+                setErrorText(t('bridgeUnavailable'))
+              }
               return
             }
             continue
           }
           failures = 0
           if (response.status === 404) {
-            setMode('idle')
-            setNoticeText(t('waitExpired'))
+            if (!restorePreviousNotice(t('waitExpiredKept'))) {
+              setMode('idle')
+              setNoticeText(t('waitExpired'))
+            }
             return
           }
           if (!response.ok) continue
@@ -969,8 +1026,10 @@ window.__ModuleLoader__.load({
           try { value = await response.json() } catch { continue }
           if (!value || typeof value.status !== 'string') continue
           if (value.status === 'closed') {
-            setMode('idle')
-            setNoticeText(t('waitingClosed') + ' ' + t('waitingClosedDesc'))
+            if (!restorePreviousNotice(t('waitingClosedKept'))) {
+              setMode('idle')
+              setNoticeText(t('waitingClosed') + ' ' + t('waitingClosedDesc'))
+            }
             return
           }
           if (value.status !== 'captured') continue
@@ -984,8 +1043,10 @@ window.__ModuleLoader__.load({
             prepared = await prepareCameraBlob(blob)
           } catch (error) {
             if (signal.aborted) return
-            setMode('error')
-            setErrorText(t('imageLoadFailed'))
+            if (!restorePreviousNotice(t('imageFailedKept'))) {
+              setMode('error')
+              setErrorText(t('imageLoadFailed'))
+            }
             return
           }
           if (signal.aborted) return
@@ -993,8 +1054,10 @@ window.__ModuleLoader__.load({
           return
         }
         if (!signal.aborted) {
-          setMode('idle')
-          setNoticeText(t('waitExpired'))
+          if (!restorePreviousNotice(t('waitExpiredKept'))) {
+            setMode('idle')
+            setNoticeText(t('waitExpired'))
+          }
         }
       }
 
@@ -1011,6 +1074,7 @@ window.__ModuleLoader__.load({
         setNoticeText('')
         setSendError('')
         setMode('launching')
+        if (image) snapshotRef.current = { image, strokes: cloneStrokes(strokesRef.current) }
         setImage(null)
         strokesRef.current = []
         drawingRef.current = null
@@ -1019,8 +1083,10 @@ window.__ModuleLoader__.load({
           const info = await launchCapture(sessionId, controller.signal)
           if (controller.signal.aborted) return
           if (!info.launched) {
-            setMode('error')
-            setErrorText(t('cameraFailedDesc'))
+            if (!restorePreviousNotice(t('cameraFailedKept'))) {
+              setMode('error')
+              setErrorText(t('cameraFailedDesc'))
+            }
             return
           }
           setMode('waiting')
@@ -1028,16 +1094,20 @@ window.__ModuleLoader__.load({
         } catch (error) {
           if (controller.signal.aborted) return
           console.warn('[zhantai-question] camera launch failed:', error)
-          setMode('error')
-          setErrorText(error && error.code === 'BRIDGE_UNAVAILABLE' ? t('bridgeUnavailable') : t('cameraFailedDesc'))
+          if (!restorePreviousNotice(t('cameraFailedKept'))) {
+            setMode('error')
+            setErrorText(error && error.code === 'BRIDGE_UNAVAILABLE' ? t('bridgeUnavailable') : t('cameraFailedDesc'))
+          }
         }
       }
 
       function cancelWaiting() {
         abortWaiting()
         loadTokenRef.current += 1
-        setMode('idle')
-        setNoticeText('')
+        if (!restorePreviousNotice(t('waitingCancelledKept'))) {
+          setMode('idle')
+          setNoticeText('')
+        }
       }
 
       function requestRetake() {
@@ -1098,7 +1168,10 @@ window.__ModuleLoader__.load({
             try { conversation.releaseDraftAttachments(drafts) } catch { /* ignore */ }
           }
           console.error('[zhantai-question] send failed:', error)
-          const message = error && error.message ? String(error.message) : String(error)
+          const raw = error && error.message ? String(error.message) : String(error)
+          const technical = raw === 'Host rejected the message' || raw === 'NO_IMAGE' || raw === 'CANVAS_UNAVAILABLE'
+            || /Failed to fetch|NetworkError|TypeError/i.test(raw)
+          const message = technical ? t('sendFailedGeneric') : raw
           setSendError(t('sendFailed', { message }))
         } finally {
           setSending(false)
@@ -1110,8 +1183,16 @@ window.__ModuleLoader__.load({
         if (file) void handleFile(file)
       }
 
+      function requestClose() {
+        if (sendingRef.current) return
+        const snapshot = snapshotRef.current
+        const dirty = Boolean((image || snapshot) && (strokesRef.current.length > 0 || (snapshot && snapshot.strokes.length > 0) || question.trim().length > 0))
+        if (dirty && typeof window.confirm === 'function' && !window.confirm(t('discardClose'))) return
+        onClose()
+      }
+
       const handleBackdrop = (event) => {
-        if (event.target === event.currentTarget && !sendingRef.current) onClose()
+        if (event.target === event.currentTarget) requestClose()
       }
 
       const hasStrokes = strokesRef.current.length > 0
@@ -1127,7 +1208,7 @@ window.__ModuleLoader__.load({
           art = h('div', { className: 'zht-spinner', 'aria-hidden': true })
           title = t('loadingImage')
           desc = t('privacyNote')
-          actions = h('button', { type: 'button', className: 'zht-btn secondary', onClick: onClose }, t('cancel'))
+          actions = h('button', { type: 'button', className: 'zht-btn secondary', onClick: requestClose }, t('cancel'))
         } else if (mode === 'launching') {
           art = h('div', { className: 'zht-spinner', 'aria-hidden': true })
           title = t('preparing')
@@ -1185,7 +1266,8 @@ window.__ModuleLoader__.load({
               h('canvas', { className: 'zht-canvas', ref: baseRef, 'aria-hidden': true }),
               h('canvas', {
                 className: 'zht-canvas overlay', ref: overlayRef,
-                'aria-label': t('drawHint'), title: t('drawHint'),
+                role: 'img', tabIndex: 0,
+                'aria-label': t('drawHint') + ' ' + t('canvasKeyboardNote'), title: t('drawHint'),
                 style: { pointerEvents: sending ? 'none' : 'auto' },
                 onPointerDown: handlePointerDown, onPointerMove: handlePointerMove,
                 onPointerUp: finishStroke, onPointerCancel: finishStroke, onLostPointerCapture: finishStroke,
@@ -1226,23 +1308,39 @@ window.__ModuleLoader__.load({
             sendError ? h(AlertIcon, { size: 15 }) : h(ShieldIcon, { size: 15 }),
             h('span', null, sendError || noticeText || t('footerHint'))),
           h('div', { className: 'zht-footer-actions' },
-            h('button', { type: 'button', className: 'zht-btn ghost', disabled: sending, onClick: onClose }, t('cancel')),
+            h('button', { type: 'button', className: 'zht-btn ghost', disabled: sending, onClick: requestClose }, t('cancel')),
             h('button', {
               type: 'button', className: 'zht-btn primary zht-send', disabled: sending,
               'aria-busy': sending ? 'true' : 'false', onClick: () => void sendToAi(),
             }, sending ? h('span', { className: 'zht-spinner small', 'aria-hidden': true }) : h(SendIcon, { size: 17 }), sending ? t('sending') : t('send'))))
         : null
 
+      const busyForA11y = sending || loadingFile || mode === 'launching' || mode === 'waiting'
+      const statusText = sending
+        ? t('sending')
+        : loadingFile
+          ? t('loadingImage')
+          : hasImage
+            ? t('imageReady')
+            : mode === 'launching'
+              ? t('preparing')
+              : mode === 'waiting'
+                ? t('waitingTitle')
+                : mode === 'error'
+                  ? (errorText || t('cameraFailed'))
+                  : ''
+
       return h('div', { className: 'zht-mask', onMouseDown: handleBackdrop, role: 'presentation' },
         h('div', {
           className: 'zht-dialog', ref: dialogRef, role: 'dialog', 'aria-modal': 'true',
-          'aria-labelledby': titleId, 'aria-describedby': descId, tabIndex: -1,
+          'aria-labelledby': titleId, 'aria-describedby': descId, 'aria-busy': busyForA11y ? 'true' : 'false', tabIndex: -1,
         },
+          h('div', { className: 'zht-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, statusText),
           h('div', { className: 'zht-head' },
             h('div', { className: 'zht-head-text' },
               h('h2', { id: titleId }, t('dialogTitle')),
               h('p', { id: descId }, t('dialogSubtitle'))),
-            h('button', { type: 'button', className: 'zht-close', 'aria-label': t('close'), title: t('close'), disabled: sending, onClick: onClose }, h(CloseIcon, { size: 20 }))),
+            h('button', { type: 'button', className: 'zht-close', 'aria-label': t('close'), title: t('close'), disabled: sending, onClick: requestClose }, h(CloseIcon, { size: 20 }))),
           h('div', { className: 'zht-main' }, content),
           footer,
           h('input', {
