@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>展台拍题</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #090d15;
+    --panel: #101724;
+    --panel-2: #172133;
+    --line: rgba(155, 180, 224, 0.18);
+    --line-strong: rgba(155, 180, 224, 0.32);
+    --text: #eef4ff;
+    --muted: #98a9c6;
+    --accent: #5b93ff;
+    --accent-2: #3d77ec;
+    --danger: #ff7167;
+    --ok: #43d59c;
+    --radius: 22px;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; height: 100%; background: var(--bg); color: var(--text); }
+  body {
+    background:
+      radial-gradient(1100px 560px at 76% -10%, rgba(70, 118, 235, 0.22), transparent 62%),
+      radial-gradient(800px 500px at 4% 110%, rgba(45, 105, 200, 0.14), transparent 65%),
+      var(--bg);
+    overflow: hidden;
+  }
+  button, select { font: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  .app {
+    width: min(100%, 1540px);
+    height: 100vh;
+    height: 100dvh;
+    margin: 0 auto;
+    padding: 22px clamp(18px, 3vw, 36px) 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    flex: none;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .logo {
+    width: 48px; height: 48px; flex: none; border-radius: 14px;
+    display: grid; place-items: center;
+    background: linear-gradient(150deg, #6ca1ff, #356be1);
+    box-shadow: 0 10px 24px rgba(48, 105, 232, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    color: #fff;
+  }
+  .logo svg { width: 27px; height: 27px; display: block; }
+  h1 { margin: 0; font-size: clamp(21px, 1.8vw, 28px); font-weight: 700; letter-spacing: 0.02em; line-height: 1.25; }
+  .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .device-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .device-label { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .select-shell { position: relative; min-width: 0; }
+  .select-shell::after {
+    content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px;
+    border-right: 2px solid #aac1eb; border-bottom: 2px solid #aac1eb;
+    transform: translateY(-70%) rotate(45deg); pointer-events: none;
+  }
+  select {
+    appearance: none; -webkit-appearance: none;
+    max-width: min(360px, 42vw); min-width: 190px;
+    height: 44px; padding: 0 38px 0 14px;
+    border: 1px solid var(--line-strong); border-radius: 12px;
+    background: var(--panel); color: var(--text);
+    font-size: 14px; outline: none; text-overflow: ellipsis;
+  }
+  select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91, 147, 255, 0.25); }
+  select:disabled { opacity: 0.55; }
+  .viewer {
+    position: relative; flex: 1; min-height: 0; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius); border: 1px solid var(--line);
+    background: #05080e;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+  }
+  #video {
+    display: block; width: 100%; height: 100%; object-fit: contain; background: #03060b;
+    opacity: 0; transition: opacity 240ms ease;
+  }
+  #video.ready { opacity: 1; }
+  .hud {
+    position: absolute; inset: 16px 18px auto 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    pointer-events: none;
+  }
+  .live, .resolution {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 32px; padding: 5px 12px; border-radius: 999px;
+    background: rgba(8, 13, 23, 0.68); border: 1px solid rgba(185, 205, 240, 0.18);
+    color: #e1ebfb; font-size: 13px; letter-spacing: 0.02em;
+    backdrop-filter: blur(10px);
+  }
+  .live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px rgba(67, 213, 156, 0.15); }
+  .live.offline .dot { background: #7887a3; box-shadow: none; }
+  .resolution { display: none; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .resolution.ready { display: inline-flex; }
+  .loading, .error-layer, .captured {
+    position: absolute; inset: 0; z-index: 4;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 28px;
+  }
+  .loading { background: #070b12; gap: 10px; }
+  .spinner {
+    width: 42px; height: 42px; border-radius: 50%;
+    border: 3px solid rgba(140, 172, 226, 0.22); border-top-color: var(--accent);
+    animation: spin 0.85s linear infinite; margin-bottom: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading h2, .error-layer h2, .captured h2 { margin: 0; font-size: clamp(22px, 2vw, 28px); line-height: 1.3; }
+  .loading p, .error-layer p, .captured p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.65; max-width: 540px; }
+  .captured .spinner { display: none; }
+  .captured { background: rgba(5, 9, 16, 0.92); gap: 12px; backdrop-filter: blur(6px); }
+  .success-mark {
+    width: 72px; height: 72px; border-radius: 50%; margin-bottom: 4px;
+    display: grid; place-items: center; color: #052719;
+    background: radial-gradient(circle at 32% 28%, #8bf0c8, #39ce98);
+    box-shadow: 0 0 0 8px rgba(67, 213, 156, 0.12), 0 16px 34px rgba(20, 120, 85, 0.3);
+  }
+  .success-mark svg { width: 38px; height: 38px; }
+  .error-layer { background: #080d16; gap: 12px; overflow-y: auto; justify-content: center; }
+  .error-icon {
+    width: 72px; height: 72px; border-radius: 22px; margin-bottom: 2px;
+    display: grid; place-items: center; color: #ffaaa3;
+    background: rgba(255, 113, 103, 0.11); border: 1px solid rgba(255, 113, 103, 0.24);
+  }
+  .error-icon svg { width: 38px; height: 38px; }
+  .error-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; }
+  .button {
+    min-height: 44px; padding: 0 20px; border-radius: 12px;
+    border: 1px solid var(--line-strong); background: var(--panel-2); color: var(--text);
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+  }
+  .button:hover { background: #1e2b42; border-color: rgba(170, 194, 236, 0.45); }
+  .button:active { transform: translateY(1px); }
+  .button.primary { background: linear-gradient(180deg, #3368da, #2b5cc9); border-color: #5b89ef; color: #fff; box-shadow: 0 8px 20px rgba(50, 105, 225, 0.26); }
+  .button.primary:hover { background: linear-gradient(180deg, #2f63d4, #2856c3); }
+  .button:focus-visible, .shutter:focus-visible { outline: 3px solid rgba(129, 174, 255, 0.62); outline-offset: 3px; }
+  .help {
+    max-width: 590px; margin-top: 8px; padding: 14px 18px; border-radius: 14px;
+    background: rgba(16, 25, 40, 0.8); border: 1px solid var(--line);
+    text-align: left; color: var(--muted); font-size: 13.5px; line-height: 1.7;
+  }
+  .help strong { color: #d9e6fa; font-weight: 600; }
+  .help ol { margin: 0; padding-left: 20px; }
+  .help li + li { margin-top: 3px; }
+  .bottom {
+    flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px;
+    min-height: 68px;
+  }
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.55; max-width: 360px; }
+  .hint.right { text-align: right; justify-self: end; }
+  .shutter {
+    display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+    height: 64px; min-width: 230px; padding: 0 34px;
+    border-radius: 999px; border: 1px solid #5b89ef;
+    background: linear-gradient(180deg, #3368da, #2b5cc9);
+    color: #fff; font-size: 19px; font-weight: 700; letter-spacing: 0.04em;
+    cursor: pointer; box-shadow: 0 12px 30px rgba(46, 102, 224, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    transition: filter 120ms ease, transform 120ms ease, opacity 160ms ease;
+  }
+  .shutter svg { width: 24px; height: 24px; }
+  .shutter:hover:not(:disabled) { filter: brightness(1.06); }
+  .shutter:active:not(:disabled) { transform: translateY(1px); }
+  .shutter:disabled { opacity: 0.38; cursor: default; box-shadow: none; }
+  .shutter .mini-spinner {
+    display: none; width: 22px; height: 22px; border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: spin 0.8s linear infinite;
+  }
+  .shutter.busy .mini-spinner { display: block; }
+  .shutter.busy svg { display: none; }
+  .toast {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 20;
+    max-width: min(720px, calc(100vw - 40px)); padding: 12px 18px; border-radius: 12px;
+    background: rgba(75, 24, 23, 0.96); border: 1px solid rgba(255, 113, 103, 0.52);
+    color: #ffe9e6; font-size: 14px; line-height: 1.5; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+  }
+  @media (max-width: 900px) {
+    .app { padding: 14px 14px 12px; gap: 10px; }
+    .subtitle { display: none; }
+    .device-label { display: none; }
+    select { min-width: 0; width: 190px; max-width: 42vw; height: 40px; }
+    .logo { width: 42px; height: 42px; border-radius: 12px; }
+    .bottom { grid-template-columns: 1fr auto 1fr; gap: 8px; }
+    .hint { font-size: 12px; max-width: 200px; }
+    .hint.right { display: none; }
+    .bottom { grid-template-columns: 1fr auto; }
+    .shutter { min-width: 170px; height: 56px; padding: 0 24px; font-size: 17px; }
+  }
+  @media (max-height: 660px) {
+    .app { padding-top: 10px; padding-bottom: 10px; gap: 8px; }
+    .top { gap: 10px; }
+    .logo { width: 40px; height: 40px; }
+    h1 { font-size: 20px; }
+    .subtitle { display: none; }
+    .bottom { min-height: 56px; }
+    .shutter { height: 52px; min-width: 190px; font-size: 17px; }
+    .hint { font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4.8 7.7h3.1l1.3-2h5.6l1.3 2h3.1A2.3 2.3 0 0 1 21.5 10v7.6a2.3 2.3 0 0 1-2.3 2.3H4.8a2.3 2.3 0 0 1-2.3-2.3V10a2.3 2.3 0 0 1 2.3-2.3Z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13.7" r="3.7" fill="currentColor" fill-opacity=".95"/><circle cx="12" cy="13.7" r="1.55" fill="#4c85f5"/><path d="M17.8 5.2c2.9.3 4.8 2.2 4.8 4.8 0 2.2-1.5 4.1-3.8 4.7" stroke="#ff756c" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <h1 id="title">展台拍题</h1>
+        <p class="subtitle" id="subtitle">把题目放平整，拍一张清晰的照片</p>
+      </div>
+    </div>
+    <div class="device-wrap">
+      <label class="device-label" for="device" id="deviceLabel">展台摄像头</label>
+      <div class="select-shell">
+        <select id="device" aria-label="选择展台摄像头" disabled></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="viewer">
+    <video id="video" playsinline muted autoplay></video>
+
+    <div class="hud" id="hud" hidden>
+      <div class="live" id="live"><span class="dot"></span><span id="liveText">展台画面</span></div>
+      <div class="resolution" id="resolution"></div>
+    </div>
+
+    <div class="loading" id="loading" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <h2 id="loadingTitle">正在打开展台摄像头…</h2>
+      <p id="loadingDetail">如果浏览器询问是否允许使用摄像头，请选择“允许”。</p>
+    </div>
+
+    <div class="error-layer" id="error" role="alert" hidden>
+      <div class="error-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4.8 7.7h3.1l1.3-2h5.6l1.3 2h3.1A2.3 2.3 0 0 1 21.5 10v7.6a2.3 2.3 0 0 1-2.3 2.3H4.8a2.3 2.3 0 0 1-2.3-2.3V10a2.3 2.3 0 0 1 2.3-2.3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m4.5 4.5 15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <h2 id="errorTitle">无法打开摄像头</h2>
+      <p id="errorDetail">请检查摄像头连接后重试。</p>
+      <div class="error-actions">
+        <button type="button" class="button primary" id="retry">重试</button>
+        <button type="button" class="button" id="errorClose">关闭窗口</button>
+      </div>
+      <div class="help" id="help">
+        <strong id="helpTitle">排查方法</strong>
+        <ol>
+          <li id="help1">确认展台摄像头已通电，USB 线已插紧；换一个 USB 口再试。</li>
+          <li id="help2">在 Windows“设置 → 隐私和安全性 → 相机”中开启摄像头访问权限。</li>
+          <li id="help3">关闭相机、视频会议等正在占用摄像头的程序，然后点击“重试”。</li>
+        </ol>
+      </div>
+      <p id="fallbackHint" style="font-size:13px;color:#8395b2">也可以关闭本窗口，回到智慧黑板点击“选择图片”。</p>
+    </div>
+
+    <div class="captured" id="captured" role="status" aria-live="polite" hidden>
+      <div class="success-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="m5.4 12.5 4.2 4.2 9-9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h2 id="capturedTitle">拍好了</h2>
+      <p id="capturedDetail">正在返回智慧黑板，请稍候…</p>
+      <button type="button" class="button primary" id="closeWindow">关闭窗口，回到智慧黑板</button>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <div class="hint" id="hint">对准题目，让文字尽量充满画面；拍好后可以在智慧黑板里圈画。</div>
+    <button type="button" class="shutter" id="shutter" disabled>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.8 7.7h3.1l1.3-2h5.6l1.3 2h3.1A2.3 2.3 0 0 1 21.5 10v7.6a2.3 2.3 0 0 1-2.3 2.3H4.8a2.3 2.3 0 0 1-2.3-2.3V10a2.3 2.3 0 0 1 2.3-2.3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13.7" r="3.6" stroke="currentColor" stroke-width="1.8"/></svg>
+      <span class="mini-spinner" aria-hidden="true"></span>
+      <span id="shutterText">拍照</span>
+    </button>
+    <div class="hint right" id="privacy">照片只保存在本机；回到智慧黑板点击“发送给 AI”后才会进入对话。</div>
+  </footer>
+</div>
+<div class="toast" id="toast" role="alert" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const captureId = params.get('c') || '';
+  const captureKey = params.get('k') || '';
+  const isZh = (navigator.language || 'zh-CN').toLowerCase().startsWith('zh');
+  const L = isZh ? {
+    title: '展台拍题',
+    subtitle: '把题目放平整，拍一张清晰的照片',
+    deviceLabel: '展台摄像头',
+    selectLabel: '选择展台摄像头',
+    loadingTitle: '正在打开展台摄像头…',
+    loadingDetail: '如果浏览器询问是否允许使用摄像头，请选择“允许”。',
+    loadingAgain: '正在连接摄像头…',
+    live: '展台画面',
+    cameraFallback: '摄像头',
+    findingCamera: '正在查找摄像头…',
+    noDevices: '未发现摄像头',
+    hint: '对准题目，让文字尽量充满画面；拍好后可以在智慧黑板里圈画。',
+    privacy: '照片只保存在本机；回到智慧黑板点击“发送给 AI”后才会进入对话。',
+    shutter: '拍照',
+    capturing: '正在保存…',
+    capturedTitle: '拍好了',
+    capturedDetail: '正在返回智慧黑板，请稍候…',
+    capturedDetailManual: '请关闭本窗口，回到智慧黑板继续圈画和提问。',
+    closeWindow: '关闭窗口，回到智慧黑板',
+    retry: '重试',
+    errorClose: '关闭窗口',
+    helpTitle: '排查方法',
+    help1: '确认展台摄像头已通电，USB 线已插紧；换一个 USB 口再试。',
+    help2: '在 Windows“设置 → 隐私和安全性 → 相机”中开启摄像头访问权限。',
+    help3: '关闭相机、视频会议等正在占用摄像头的程序，然后点击“重试”。',
+    deniedHelp1: '如果刚才点过“拒绝”：打开 Edge 或 Chrome 的普通窗口，在地址栏进入 edge://settings/content/camera（Chrome 为 chrome://settings/content/camera），把 127.0.0.1 从“不允许使用摄像头”列表中移除。',
+    deniedHelp2: '在 Windows“设置 → 隐私和安全性 → 相机”中打开“允许应用访问你的相机”和“允许桌面应用访问你的相机”。',
+    deniedHelp3: '关闭本窗口，回到智慧黑板重新点“展台拍题”；如果浏览器再次询问，请选择“允许”。',
+    fallbackHint: '也可以关闭本窗口，回到智慧黑板点击“选择图片”。',
+    notFoundTitle: '没有找到摄像头',
+    notFoundDetail: '请检查展台的 USB 线是否插好、摄像头是否已通电，然后点击“重试”。',
+    deniedTitle: '摄像头权限未开启',
+    deniedDetail: '浏览器或系统目前不允许使用摄像头。按下面的步骤恢复权限后，再点“重试”；也可以先关闭窗口，回到智慧黑板点“选择图片”。',
+    busyTitle: '摄像头无法读取',
+    busyDetail: '请检查展台 USB 线是否接好、摄像头是否通电，或关闭相机、视频会议等正在占用摄像头的程序，然后点击“重试”。',
+    unsupportedTitle: '这个浏览器无法使用摄像头',
+    unsupportedDetail: '请使用 Microsoft Edge 或 Google Chrome 打开，或回到智慧黑板选择本地图片。',
+    genericTitle: '无法打开摄像头',
+    genericDetail: '请检查摄像头连接后重试。',
+    uploadFailed: '照片保存失败，请重试。',
+    expired: '拍照链接已失效，请关闭窗口并回到智慧黑板重新打开。',
+    noStream: '摄像头没有返回画面，请点击“重试”。',
+  } : {
+    title: 'Document camera',
+    subtitle: 'Place the question flat and take a clear photo',
+    deviceLabel: 'Camera',
+    selectLabel: 'Choose a camera',
+    loadingTitle: 'Opening the camera…',
+    loadingDetail: 'If the browser asks for camera access, choose “Allow”.',
+    loadingAgain: 'Connecting the camera…',
+    live: 'Live view',
+    cameraFallback: 'Camera',
+    findingCamera: 'Looking for cameras…',
+    noDevices: 'No camera found',
+    hint: 'Frame the question so the text fills the view. You can mark it up in DSH.',
+    privacy: 'Photos stay on this computer until you choose “Send to AI” in DSH.',
+    shutter: 'Take photo',
+    capturing: 'Saving…',
+    capturedTitle: 'Photo captured',
+    capturedDetail: 'Returning to DSH…',
+    capturedDetailManual: 'Close this window and continue in DSH.',
+    closeWindow: 'Close and return to DSH',
+    retry: 'Try again',
+    errorClose: 'Close window',
+    helpTitle: 'Troubleshooting',
+    help1: 'Make sure the document camera is powered and its USB cable is firmly connected; try another USB port.',
+    help2: 'Allow camera access in Windows Settings → Privacy & security → Camera.',
+    help3: 'Close other programs using the camera (Camera, video meetings), then choose “Try again”.',
+    deniedHelp1: 'If you clicked “Block” earlier, open a normal Edge or Chrome window and go to edge://settings/content/camera (or chrome://settings/content/camera in Chrome), then remove 127.0.0.1 from the blocked list.',
+    deniedHelp2: 'In Windows Settings → Privacy & security → Camera, turn on “Let apps access your camera” and “Let desktop apps access your camera”.',
+    deniedHelp3: 'Close this window, return to DSH, and open “Document camera” again; choose “Allow” if the browser asks again.',
+    fallbackHint: 'You can also close this window and choose “Choose image” in DSH.',
+    notFoundTitle: 'No camera found',
+    notFoundDetail: 'Check that the document camera is powered and connected, then choose “Try again”.',
+    deniedTitle: 'Camera permission is off',
+    deniedDetail: 'Camera access is currently blocked by the browser or Windows. Follow the steps below, then choose “Try again”; or close this window and choose “Choose image” in DSH.',
+    busyTitle: 'Couldn’t read the camera',
+    busyDetail: 'Check the camera’s USB connection and power, or close other programs using it (Camera, video meetings), then choose “Try again”.',
+    unsupportedTitle: 'This browser cannot use the camera',
+    unsupportedDetail: 'Open with Microsoft Edge or Google Chrome, or return to DSH and choose a local image.',
+    genericTitle: 'Could not open the camera',
+    genericDetail: 'Check the camera connection and try again.',
+    uploadFailed: 'Could not save the photo. Please try again.',
+    expired: 'This capture link has expired. Close this window and open the document camera again from DSH.',
+    noStream: 'The camera returned no picture. Please choose “Try again”.',
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const video = $('video');
+  const deviceSelect = $('device');
+  const shutter = $('shutter');
+  const loading = $('loading');
+  const errorLayer = $('error');
+  const captured = $('captured');
+  const hud = $('hud');
+  const liveBadge = $('live');
+  const toast = $('toast');
+  let stream = null;
+  let devices = [];
+  let currentDeviceId = '';
+  let busy = false;
+  let finished = false;
+  let toastTimer = 0;
+  let autoPicked = false;
+
+  $('title').textContent = L.title;
+  document.title = L.title;
+  $('subtitle').textContent = L.subtitle;
+  $('deviceLabel').textContent = L.deviceLabel;
+  deviceSelect.setAttribute('aria-label', L.selectLabel);
+  {
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = L.findingCamera;
+    deviceSelect.appendChild(placeholder);
+  }
+  $('loadingTitle').textContent = L.loadingTitle;
+  $('loadingDetail').textContent = L.loadingDetail;
+  $('liveText').textContent = L.live;
+  $('hint').textContent = L.hint;
+  $('privacy').textContent = L.privacy;
+  $('shutterText').textContent = L.shutter;
+  $('capturedTitle').textContent = L.capturedTitle;
+  $('capturedDetail').textContent = L.capturedDetail;
+  $('closeWindow').textContent = L.closeWindow;
+  $('retry').textContent = L.retry;
+  $('errorClose').textContent = L.errorClose;
+  $('helpTitle').textContent = L.helpTitle;
+  $('help1').textContent = L.help1;
+  $('help2').textContent = L.help2;
+  $('help3').textContent = L.help3;
+  $('fallbackHint').textContent = L.fallbackHint;
+
+  function showToast(message) {
+    clearTimeout(toastTimer);
+    toast.textContent = message;
+    toast.hidden = false;
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 5200);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toast.hidden = true;
+  }
+
+  function setLoading(visible, title) {
+    loading.hidden = !visible;
+    if (title) $('loadingTitle').textContent = title;
+    if (visible) {
+      errorLayer.hidden = true;
+      $('help').hidden = false;
+    }
+  }
+
+  function showError(kind, originalError) {
+    setLoading(false);
+    hud.hidden = true;
+    liveBadge.classList.add('offline');
+    let title = L.genericTitle;
+    let detail = L.genericDetail;
+    if (kind === 'not-found') { title = L.notFoundTitle; detail = L.notFoundDetail; }
+    else if (kind === 'denied') { title = L.deniedTitle; detail = L.deniedDetail; }
+    else if (kind === 'busy') { title = L.busyTitle; detail = L.busyDetail; }
+    else if (kind === 'unsupported') { title = L.unsupportedTitle; detail = L.unsupportedDetail; }
+    else if (kind === 'no-stream') { title = L.genericTitle; detail = L.noStream; }
+    $('errorTitle').textContent = title;
+    $('errorDetail').textContent = detail;
+    if (kind === 'denied') {
+      $('help1').textContent = L.deniedHelp1;
+      $('help2').textContent = L.deniedHelp2;
+      $('help3').textContent = L.deniedHelp3;
+      $('help').hidden = false;
+    } else if (kind === 'unsupported') {
+      $('help').hidden = true;
+    } else {
+      $('help1').textContent = L.help1;
+      $('help2').textContent = L.help2;
+      $('help3').textContent = L.help3;
+      $('help').hidden = false;
+    }
+    errorLayer.hidden = false;
+    video.classList.remove('ready');
+    shutter.disabled = true;
+    $('resolution').classList.remove('ready');
+    if (originalError) console.warn('[zhantai capture]', originalError.name || '', originalError.message || '');
+  }
+
+  function classifyError(error) {
+    const name = error && error.name ? error.name : '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') return 'denied';
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'not-found';
+    if (name === 'NotReadableError' || name === 'TrackStartError') return 'busy';
+    if (name === 'NotSupportedError' || name === 'TypeError') return 'unsupported';
+    if (name === 'OverconstrainedError') return 'not-found';
+    return 'generic';
+  }
+
+  function stopStream() {
+    if (!stream) return;
+    for (const track of stream.getTracks()) {
+      try { track.stop(); } catch { /* ignore */ }
+    }
+    stream = null;
+    try { video.srcObject = null; } catch { /* ignore */ }
+  }
+
+  function updateResolution() {
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    if (width > 0 && height > 0) {
+      $('resolution').textContent = width + ' × ' + height;
+      $('resolution').classList.add('ready');
+    }
+  }
+
+  function choosePreferred(list) {
+    let saved = '';
+    try { saved = localStorage.getItem('zhantai.camera') || ''; } catch { /* storage disabled */ }
+    if (saved) {
+      const match = list.find(item => item.deviceId === saved);
+      if (match) return match;
+    }
+    const pattern = /展台|实物|高拍仪|document\s*camera|visuali[sz]er|document\s*cam|usb\s*video|usb\s*camera|usb2\.0|外接/i;
+    return list.find(item => pattern.test(item.label || '')) || null;
+  }
+
+  async function refreshDevices() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') return;
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const seen = new Set();
+      devices = all.filter(item => {
+        if (item.kind !== 'videoinput' || seen.has(item.deviceId)) return false;
+        seen.add(item.deviceId);
+        return true;
+      });
+    } catch {
+      devices = [];
+    }
+    deviceSelect.textContent = '';
+    if (devices.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = L.noDevices;
+      deviceSelect.appendChild(opt);
+      deviceSelect.disabled = true;
+      return;
+    }
+    devices.forEach((device, index) => {
+      const opt = document.createElement('option');
+      opt.value = device.deviceId || '';
+      opt.textContent = device.label || (L.cameraFallback + ' ' + (index + 1));
+      deviceSelect.appendChild(opt);
+    });
+    deviceSelect.disabled = false;
+    if (currentDeviceId) deviceSelect.value = currentDeviceId;
+  }
+
+  async function startCamera(preferredId, options) {
+    if (finished || busy) return;
+    const opts = options || {};
+    hideToast();
+    errorLayer.hidden = true;
+    captured.hidden = true;
+    loading.hidden = false;
+    $('loadingTitle').textContent = opts.isRetry ? L.loadingAgain : L.loadingTitle;
+    liveBadge.classList.remove('offline');
+    hud.hidden = true;
+    video.classList.remove('ready');
+    shutter.disabled = true;
+    deviceSelect.disabled = true;
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      stopStream();
+      showError('unsupported');
+      return;
+    }
+    stopStream();
+    let media;
+    try {
+      const videoConstraints = {
+        width: { ideal: 3840 },
+        height: { ideal: 2160 },
+        frameRate: { ideal: 30 },
+      };
+      if (preferredId) videoConstraints.deviceId = { exact: preferredId };
+      media = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
+    } catch (error) {
+      const canRetryWithoutDevice = preferredId && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError' || error.name === 'NotReadableError');
+      if (canRetryWithoutDevice) {
+        try {
+          media = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+        } catch (fallbackError) {
+          showError(classifyError(fallbackError), fallbackError);
+          return;
+        }
+      } else {
+        showError(classifyError(error), error);
+        return;
+      }
+    }
+    stream = media;
+    video.srcObject = media;
+    try { await video.play(); } catch { /* autoplay attributes usually suffice */ }
+    const track = media.getVideoTracks()[0];
+    const settings = track && typeof track.getSettings === 'function' ? track.getSettings() : {};
+    currentDeviceId = settings.deviceId || preferredId || '';
+    await refreshDevices();
+    if (currentDeviceId) {
+      deviceSelect.value = currentDeviceId;
+      try { localStorage.setItem('zhantai.camera', currentDeviceId); } catch { /* ignore */ }
+    }
+    // If the default camera is not a document camera but a labelled USB
+    // document camera exists, switch to it once. The selector stays available.
+    if (!autoPicked && !opts.noAutoSwitch && devices.length > 1) {
+      const preferred = choosePreferred(devices);
+      if (preferred && preferred.deviceId && preferred.deviceId !== currentDeviceId) {
+        autoPicked = true;
+        await startCamera(preferred.deviceId, { isRetry: false, noAutoSwitch: true });
+        return;
+      }
+    }
+    autoPicked = true;
+    if (!track || track.readyState !== 'live') {
+      stopStream();
+      showError('no-stream');
+      return;
+    }
+    if (!video.videoWidth || !video.videoHeight) {
+      await new Promise(resolve => {
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        video.addEventListener('loadedmetadata', done, { once: true });
+        setTimeout(done, 1200);
+      });
+    }
+    if (!video.videoWidth || !video.videoHeight) {
+      stopStream();
+      showError('no-stream');
+      return;
+    }
+    loading.hidden = true;
+    hud.hidden = false;
+    video.classList.add('ready');
+    updateResolution();
+    shutter.disabled = false;
+    deviceSelect.disabled = false;
+    track.addEventListener('ended', () => {
+      if (!finished && stream) {
+        stopStream();
+        showError('not-found');
+      }
+    });
+  }
+
+  async function boot() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      showError('unsupported');
+      return;
+    }
+    let preferredId = '';
+    try { preferredId = localStorage.getItem('zhantai.camera') || ''; } catch { /* ignore */ }
+    if (!preferredId) {
+      try {
+        const listed = await navigator.mediaDevices.enumerateDevices();
+        const candidates = listed.filter(item => item.kind === 'videoinput');
+        const match = choosePreferred(candidates);
+        if (match) preferredId = match.deviceId || '';
+      } catch { /* ignore; permission may be needed first */ }
+    }
+    await startCamera(preferredId, { isRetry: false });
+  }
+
+  async function takePhoto() {
+    if (busy || finished || !stream || !video.videoWidth || !video.videoHeight) return;
+    busy = true;
+    hideToast();
+    shutter.disabled = true;
+    shutter.classList.add('busy');
+    $('shutterText').textContent = L.capturing;
+    try {
+      const sourceWidth = video.videoWidth;
+      const sourceHeight = video.videoHeight;
+      const maxEdge = 3200;
+      const scale = Math.min(1, maxEdge / Math.max(sourceWidth, sourceHeight));
+      const width = Math.max(1, Math.round(sourceWidth * scale));
+      const height = Math.max(1, Math.round(sourceHeight * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', { alpha: false });
+      if (!ctx) throw new Error('Canvas is unavailable');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(video, 0, 0, width, height);
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(result => result ? resolve(result) : reject(new Error('JPEG encoding failed')), 'image/jpeg', 0.93);
+      });
+      const response = await fetch('/api/capture/' + encodeURIComponent(captureId) + '?k=' + encodeURIComponent(captureKey) + '&w=' + width + '&h=' + height, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/jpeg' },
+        body: blob,
+        cache: 'no-store',
+      });
+      if (response.status === 404) {
+        showToast(L.expired);
+        busy = false;
+        shutter.classList.remove('busy');
+        $('shutterText').textContent = L.shutter;
+        shutter.disabled = false;
+        return;
+      }
+      if (!response.ok) {
+        let code = '';
+        try { code = (await response.json()).error || ''; } catch { /* ignore */ }
+        throw new Error(code || ('HTTP ' + response.status));
+      }
+      finished = true;
+      stopStream();
+      captured.hidden = false;
+      shutter.disabled = true;
+      $('capturedDetail').textContent = L.capturedDetail;
+      setTimeout(() => {
+        try { window.close(); } catch { /* ignore */ }
+        setTimeout(() => {
+          if (!window.closed) $('capturedDetail').textContent = L.capturedDetailManual;
+        }, 350);
+      }, 900);
+    } catch (error) {
+      busy = false;
+      shutter.classList.remove('busy');
+      $('shutterText').textContent = L.shutter;
+      shutter.disabled = false;
+      console.warn('[zhantai capture] capture failed', error);
+      showToast(L.uploadFailed);
+    }
+  }
+
+  $('retry').addEventListener('click', () => {
+    busy = false;
+    startCamera(currentDeviceId || '', { isRetry: true });
+  });
+  $('errorClose').addEventListener('click', () => {
+    try { window.close(); } catch { /* ignore */ }
+  });
+  $('closeWindow').addEventListener('click', () => {
+    try { window.close(); } catch { /* ignore */ }
+  });
+  deviceSelect.addEventListener('change', () => {
+    const id = deviceSelect.value;
+    if (!id) return;
+    autoPicked = true;
+    startCamera(id, { isRetry: true, noAutoSwitch: true });
+  });
+  shutter.addEventListener('click', takePhoto);
+  video.addEventListener('loadedmetadata', updateResolution);
+  video.addEventListener('resize', updateResolution);
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'Space' || event.repeat) return;
+    const target = event.target;
+    if (target && (target.tagName === 'SELECT' || target.tagName === 'BUTTON' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    if (!shutter.disabled) {
+      event.preventDefault();
+      takePhoto();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (!finished) {
+      try { navigator.sendBeacon('/api/cancel/' + encodeURIComponent(captureId) + '?k=' + encodeURIComponent(captureKey)); } catch { /* ignore */ }
+    }
+    stopStream();
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>
